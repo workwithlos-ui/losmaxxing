@@ -15,17 +15,19 @@ import {
   ArrowRight,
   TrendingUp,
   Award,
-  AlertCircle
+  AlertCircle,
+  Megaphone
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { AgentKernel, KernelEvent, Command, Approval } from '../lib/kernel';
 import { AccountabilityAgent, Habit, HabitEvent, StreakProjection, ExecutionScore } from '../lib/accountability';
 import { ChiefOfStaffAgent, MorningBrief, DailyReview } from '../lib/chiefOfStaff';
+import ContentEngine from './ContentEngine';
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'briefs' | 'kernel'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'briefs' | 'content' | 'kernel'>('dashboard');
   
   // State
   const [habit, setHabit] = useState<Habit | null>(null);
@@ -215,7 +217,7 @@ export default function Home() {
     const eventMap = new Map<string, string>();
     events.forEach(e => eventMap.set(e.event_date, e.status));
 
-    // Render exactly 90 squares representing the 90 days commitment
+    // Render exactly 90 days commitment
     for (let i = 0; i < 90; i++) {
       const curr = new Date(startDate);
       curr.setDate(startDate.getDate() + i);
@@ -311,6 +313,17 @@ export default function Home() {
             >
               <FileText className="h-4 w-4" />
               <span>Chief of Staff</span>
+            </button>
+            <button 
+              onClick={() => setActiveTab('content')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-160 ${
+                activeTab === 'content' 
+                  ? 'bg-white/5 text-primary shadow-[inset_1px_1px_0px_rgba(255,255,255,0.05)]' 
+                  : 'text-muted-foreground hover:text-foreground hover:bg-white/2'
+              }`}
+            >
+              <Megaphone className="h-4 w-4" />
+              <span>Content Engine</span>
             </button>
             <button 
               onClick={() => setActiveTab('kernel')}
@@ -766,6 +779,10 @@ export default function Home() {
 
             </div>
           </div>
+        )}
+
+        {activeTab === 'content' && (
+          <ContentEngine />
         )}
 
         {activeTab === 'kernel' && (
