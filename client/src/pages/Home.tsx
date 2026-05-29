@@ -18,7 +18,9 @@ import {
   ChevronRight,
   LogOut,
   Sliders,
-  Play
+  Play,
+  Moon,
+  Compass
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -29,11 +31,15 @@ import Leads from './Leads';
 import Intelligence from './Intelligence';
 import Business from './Business';
 
+// Modals
+import EveningPlanModal from '../components/EveningPlanModal';
+
 // Core APIs
 import { AccountabilityAgentUIBridge } from '../lib/accountabilityBridge';
 import { ChiefOfStaffUIBridge } from '../lib/chiefOfStaffBridge';
 import { ChiefOfStaffAgent, MorningBrief } from '../lib/chiefOfStaff';
 import { AgentKernel, Command } from '../lib/kernel';
+import { EveningPlannerAgent, DailyPlan } from '../lib/eveningPlanner';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'streak' | 'content' | 'leads' | 'intelligence' | 'business'>('dashboard');
@@ -45,6 +51,10 @@ export default function Home() {
   const [brief, setBrief] = useState<MorningBrief | null>(null);
   const [priorities, setPriorities] = useState<any[]>([]);
   const [kernelLogs, setKernelLogs] = useState<Command[]>([]);
+  const [tomorrowPlan, setTomorrowPlan] = useState<DailyPlan | null>(null);
+
+  // Modal control
+  const [showEveningModal, setShowEveningModal] = useState(false);
 
   useEffect(() => {
     loadDashboardData();
@@ -68,6 +78,13 @@ export default function Home() {
 
       const logs = await AgentKernel.getCommands(4);
       setKernelLogs(logs);
+
+      // Check if tomorrow's plan is already generated
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tomorrowStr = tomorrow.toISOString().split('T')[0];
+      const plan = await EveningPlannerAgent.getPlanForDate(tomorrowStr);
+      setTomorrowPlan(plan);
     } catch (err) {
       console.error(err);
       toast.error('Failed to load dashboard metrics');
@@ -108,6 +125,10 @@ export default function Home() {
 
   // Main Dashboard Landing View
   const renderDashboard = () => {
+    // Determine if it's evening hours (e.g. after 5 PM) to show Evening Plan prompt more prominently
+    const currentHour = new Date().getHours();
+    const isEvening = currentHour >= 17 || currentHour < 5;
+
     return (
       <div className="space-y-8 animate-in fade-in duration-300">
         
@@ -117,9 +138,22 @@ export default function Home() {
             <h2 className="text-2xl font-bold tracking-tight">Command Center</h2>
             <p className="text-sm text-muted-foreground">Welcome back, King. Your 90-day alcohol-free protocol is active and monitored.</p>
           </div>
-          <div className="flex items-center gap-3 font-mono text-[10px] bg-white/5 border border-border px-3 py-1.5 rounded text-primary font-bold uppercase">
-            <ShieldCheck className="h-4 w-4 animate-pulse" />
-            <span>Autonomous Kernel: Operational</span>
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={() => setShowEveningModal(true)}
+              className={`text-xs font-bold px-4 py-2 rounded transition-all duration-160 flex items-center gap-1.5 ${
+                isEvening 
+                  ? 'bg-primary text-background hover:bg-primary/90 shadow-lg shadow-primary/10 animate-pulse' 
+                  : 'bg-white/5 hover:bg-white/10 text-foreground border border-border'
+              }`}
+            >
+              <Moon className="h-4 w-4" />
+              <span>{tomorrowPlan ? 'Update Tomorrow\'s Plan' : 'Plan Tomorrow'}</span>
+            </button>
+            <div className="flex items-center gap-3 font-mono text-[10px] bg-white/5 border border-border px-3 py-1.5 rounded text-primary font-bold uppercase">
+              <ShieldCheck className="h-4 w-4 animate-pulse" />
+              <span>Autonomous Kernel: Operational</span>
+            </div>
           </div>
         </div>
 
@@ -199,21 +233,22 @@ export default function Home() {
                   <Sparkles className="h-5 w-5 text-primary" />
                   <h3 className="font-semibold text-sm">Chief of Staff Morning Brief</h3>
                 </div>
-                <button 
-                  onClick={() => setActiveTab('streak')} 
-                  className="text-[10px] font-mono text-primary hover:underline font-bold uppercase"
-                >
-                  Configure Agent
-                </button>
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-mono bg-primary/10 text-primary px-1.5 py-0.5 rounded font-bold uppercase">
+                    Wired to Evening Plan
+                  </span>
+                </div>
               </div>
 
               {brief ? (
-                <p className="text-xs text-muted-foreground font-mono leading-relaxed bg-black/20 p-4 rounded-lg border border-white/2 whitespace-pre-line">
-                  {brief.brief_text}
-                </p>
+                <div className="space-y-4">
+                  <p className="text-xs text-muted-foreground font-mono leading-relaxed bg-black/20 p-4 rounded-lg border border-white/2 whitespace-pre-line">
+                    {brief.brief_text}
+                  </p>
+                </div>
               ) : (
                 <div className="text-center py-8 bg-white/2 border border-dashed border-white/5 rounded-lg text-xs text-muted-foreground font-mono">
-                  No Morning Brief cached. Use Chief of Staff to generate.
+                  No Morning Brief cached. Use Evening Planning to generate your tomorrow morning layout.
                 </div>
               )}
             </div>
@@ -255,7 +290,7 @@ export default function Home() {
                   ))
                 ) : (
                   <div className="text-center py-8 bg-white/2 border border-dashed border-white/5 rounded-lg text-xs text-muted-foreground font-mono">
-                    No active focus items. Generate brief or configure in Chief of Staff.
+                    No active focus items. Use Evening Planning to establish tomorrow's priorities.
                   </div>
                 )}
               </div>
@@ -440,6 +475,13 @@ export default function Home() {
         </div>
 
       </main>
+
+      {/* Evening Plan Modal */}
+      <EveningPlanModal 
+        isOpen={showEveningModal}
+        onClose={() => setShowEveningModal(false)}
+        onPlanGenerated={loadDashboardData}
+      />
 
     </div>
   );
